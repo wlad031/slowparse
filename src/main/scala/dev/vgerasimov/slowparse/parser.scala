@@ -333,7 +333,7 @@ object Parsers:
   /** Attaches given label to the parser. */
   def label[A](parser: P[A])(string: String): P[A] = public(internal { (source, offset) =>
     parser.run(source, offset) match
-      case PResult.Success(value, start, end, _)  => PResult.Success(value, start, end, Some(string))
+      case PResult.Success(value, start, end, _)       => PResult.Success(value, start, end, Some(string))
       case PResult.Failure(expected, _, committed, at) => PResult.Failure(expected, Some(string), committed, at)
   })
 
@@ -379,7 +379,7 @@ object Parsers:
         case PResult.Success(value1, start, end, _) =>
           parser2.run(source, end) match
             case PResult.Success(value2, _, next, _) => PResult.Success(sequencer(value1, value2), start, next)
-            case failure: PResult.Failure => if failure.at < 0 then failure.copy(at = end) else failure
+            case failure: PResult.Failure            => if failure.at < 0 then failure.copy(at = end) else failure
         case failure: PResult.Failure => if failure.at < 0 then failure.copy(at = offset) else failure
     })
 
@@ -390,7 +390,7 @@ object Parsers:
         case PResult.Success(value1, start, end, _) =>
           parser2(value1).run(source, end) match
             case PResult.Success(value2, _, next, _) => PResult.Success(sequencer(value1, value2), start, next)
-            case failure: PResult.Failure => if failure.at < 0 then failure.copy(at = end) else failure
+            case failure: PResult.Failure            => if failure.at < 0 then failure.copy(at = end) else failure
         case failure: PResult.Failure => if failure.at < 0 then failure.copy(at = offset) else failure
     })
 
@@ -421,14 +421,15 @@ object Parsers:
         else if offset == source.size then
           if i < min then PResult.Failure(s"expected minimum $min repetions, but parsed only $i", at = offset)
           else PResult.Success(values.reverse, initialOffset, offset)
-        else current.run(source, offset) match
-          case PResult.Success(value, _, next, _) if next == offset && condition(value) =>
-            PResult.Failure("repetition parser consumed no input", at = offset)
-          case PResult.Success(value, _, next, _) if condition(value) =>
-            iter(i + 1, nextParser, value :: values, next)
-          case _: PResult.Success[?] if min <= i && i <= max => PResult.Success(values.reverse, initialOffset, offset)
-          case _: PResult.Failure if min <= i && i <= max    => PResult.Success(values.reverse, initialOffset, offset)
-          case _ => PResult.Failure("rep failed", at = offset)
+        else
+          current.run(source, offset) match
+            case PResult.Success(value, _, next, _) if next == offset && condition(value) =>
+              PResult.Failure("repetition parser consumed no input", at = offset)
+            case PResult.Success(value, _, next, _) if condition(value) =>
+              iter(i + 1, nextParser, value :: values, next)
+            case _: PResult.Success[?] if min <= i && i <= max => PResult.Success(values.reverse, initialOffset, offset)
+            case _: PResult.Failure if min <= i && i <= max    => PResult.Success(values.reverse, initialOffset, offset)
+            case _                                             => PResult.Failure("rep failed", at = offset)
       iter(0, parser, Nil, initialOffset)
     }
     val discarded = internal { (source, initialOffset) =>
@@ -437,13 +438,14 @@ object Parsers:
         else if offset == source.size then
           if i < min then PResult.Failure(s"expected minimum $min repetions, but parsed only $i", at = offset)
           else PResult.Success((), initialOffset, offset)
-        else current.run(source, offset) match
-          case PResult.Success(value, _, next, _) if next == offset && condition(value) =>
-            PResult.Failure("repetition parser consumed no input", at = offset)
-          case PResult.Success(value, _, next, _) if condition(value) => iter(i + 1, nextParser, next)
-          case _: PResult.Success[?] if min <= i && i <= max => PResult.Success((), initialOffset, offset)
-          case _: PResult.Failure if min <= i && i <= max    => PResult.Success((), initialOffset, offset)
-          case _ => PResult.Failure("rep failed", at = offset)
+        else
+          current.run(source, offset) match
+            case PResult.Success(value, _, next, _) if next == offset && condition(value) =>
+              PResult.Failure("repetition parser consumed no input", at = offset)
+            case PResult.Success(value, _, next, _) if condition(value) => iter(i + 1, nextParser, next)
+            case _: PResult.Success[?] if min <= i && i <= max          => PResult.Success((), initialOffset, offset)
+            case _: PResult.Failure if min <= i && i <= max             => PResult.Success((), initialOffset, offset)
+            case _                                                      => PResult.Failure("rep failed", at = offset)
       iter(0, parser, initialOffset)
     }
     new P[List[A]]:
@@ -517,7 +519,8 @@ object Parsers:
                       source.materialize(parsedEnd),
                       nextLabel
                     )
-                  case PResult.Failure(expected, nextLabel, _, at) => Failure(s"Expected: $expected\nOffset: ${at.max(0)}", nextLabel)
+                  case PResult.Failure(expected, nextLabel, _, at) =>
+                    Failure(s"Expected: $expected\nOffset: ${at.max(0)}", nextLabel)
             ),
             start,
             end,
